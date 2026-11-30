@@ -27,7 +27,7 @@ The application runs locally, stays available in the taskbar, and uses **L5 (the
 - KDE Klipper with `qdbus`/`qdbus6`, or `wl-copy`, for Unicode paste.
 - Internet access for the initial Python dependencies and selected model.
 
-The installer uses the checkout's `.venv/` and `models/`, plus your user configuration and desktop directories. Desktop-only installation does not use sudo, install system packages, or unlock the SteamOS root filesystem. The optional Decky installation may request sudo solely to copy files to the existing plugin directory. Input-device permissions vary by SteamOS release and session; installation checks them and reports unmet requirements instead of claiming success.
+The installer uses the checkout's `.venv/` and `models/`, plus your user configuration and desktop directories. Desktop-only installation does not use sudo, install system packages, or unlock the SteamOS root filesystem. Installing the optional Game Mode plugin from the app may request sudo only to copy files into the existing Decky folder or restart Decky Loader. Input-device permissions vary by SteamOS release and session; installation checks them and reports unmet requirements instead of claiming success.
 
 ## Install manually
 
@@ -49,7 +49,7 @@ Alternatively, open the checkout in Dolphin and double-click **Init.desktop**, o
 
 ### Speech recognition languages
 
-Install once with `./init.sh`. Fresh installations use **Mandarin + English / X-ASR 480 ms INT8** automatically. Open **Change model / languages** in the GUI whenever you want a different language group:
+Install once with `./init.sh`. Fresh installations use **Mandarin + English / X-ASR 480 ms INT8** automatically. Open **Settings → Change model / languages** whenever you want a different language group:
 
 | Language group | Coverage | Engine | Approximate download |
 | --- | --- | --- | --- |
@@ -76,12 +76,12 @@ The [agent installation guide](docs/AGENT_INSTALL.md) includes unattended comman
 
 ## Everyday use
 
-1. Double-click **Steam Deck Voice Input** and wait for **Ready**.
+1. Double-click **Steam Deck Voice Input** and wait for **Ready to dictate**. To try dictation in the app, focus **Draft** and use **Copy** when finished.
 2. Focus the text field where you want the transcript to appear.
 3. Hold **L5**, speak, and release to stop. Keep holding through pauses to continue dictating; each finalized segment is inserted into the focused field.
 4. Minimize the window to keep it running. Click its taskbar icon to reopen it. The window **X** and **Quit application** both stop the app; minimizing keeps it running. This permits Desktop Mode logout or switching back to Gaming Mode.
 
-**Rebind button:** click the button in the app, press your desired keyboard/controller button (hold a rear button for about half a second, then release), inspect the detected candidate, and click **Confirm**. **Cancel** or closing the dialog keeps the old binding. Recognition pauses during capture and resumes afterward if it was running before.
+**Rebind button:** open **Settings** and choose **Rebind button**, press your desired keyboard/controller button (hold a rear button for about half a second, then release), inspect the detected candidate, and click **Confirm**. **Cancel** or closing the dialog keeps the old binding. Recognition pauses during capture and resumes afterward if it was running before.
 
 ```bash
 ./desktop.sh                        # Open or reveal the desktop application

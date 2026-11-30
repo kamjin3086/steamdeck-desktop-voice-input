@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) | [中文首页](README.zh-CN.md)
 
+## 0.4.0-rc.1 — Steam Deck 真机测试版
+
+- 桌面应用内确认后安装可选的游戏模式插件；分别报告未装 Decky、授权取消、文件复制和 Loader 重启的结果。
+- 桌面控件改为跟随主题的圆角样式，草稿框有焦点提示；状态、草稿和操作在紧凑窗口内保持可见。
+
 ## 0.3.0-rc.1 — Steam Deck 真机测试版
 
 - 接入 Android 版同款 X-ASR 480 ms INT8，离线识别普通话、英语及混说。

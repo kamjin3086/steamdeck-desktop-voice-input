@@ -1,5 +1,5 @@
 import { callable, definePlugin, toaster } from "@decky/api";
-import { ButtonItem, Navigation, PanelSection, PanelSectionRow } from "@decky/ui";
+import { ButtonItem, Navigation, PanelSection, PanelSectionRow, TextField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 
 type Snapshot = { phase: "idle" | "listening" | "ready" | "empty" | "error"; text: string; error: string; generation: number };
@@ -19,7 +19,10 @@ function steamKeyboard() {
 
 function DictationPanel() {
   const [state, setState] = useState(idle);
+  const [draft, setDraft] = useState("");
+  const [copyFeedback, setCopyFeedback] = useState("");
   const [busy, setBusy] = useState("Preparing speech model…");
+  const draftField = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
   const request = useRef(false);
   const sending = useRef(false);
@@ -31,8 +34,14 @@ function DictationPanel() {
     try {
       const response = await call();
       if (!mounted.current) return;
-      if (response.ok) setState(response.value ?? idle);
-      else setState({ ...idle, phase: "error", error: response.error });
+      if (response.ok) {
+        const next = response.value ?? idle;
+        setState(next);
+        if (next.phase === "ready") {
+          setDraft(next.text);
+          setCopyFeedback("");
+        }
+      } else setState({ ...idle, phase: "error", error: response.error });
     } catch {
       if (mounted.current) setState({ ...idle, phase: "error", error: "Could not reach the Decky speech worker." });
     } finally {
@@ -56,13 +65,27 @@ function DictationPanel() {
     return () => window.clearInterval(timer);
   }, [state.phase]);
 
+  async function copyDraft() {
+    if (!draft.trim()) return;
+    try {
+      // Steam's own clipboard controls use the navigator of the field's actual CEF window.
+      const clipboard = draftField.current?.ownerDocument.defaultView?.navigator.clipboard;
+      if (!clipboard) throw new Error("Clipboard unavailable");
+      await clipboard.writeText(draft);
+      if (mounted.current) setCopyFeedback("Copied to clipboard.");
+    } catch {
+      if (mounted.current) setCopyFeedback("Could not copy. The text is still in the draft.");
+    }
+  }
+
   async function send() {
     const keyboard = steamKeyboard();
     if (typeof keyboard?.ControllerKeyboardSendText !== "function" || typeof Navigation.CloseSideMenus !== "function") {
       setState({ ...state, error: "This Steam client does not expose its text input interface." });
       return;
     }
-    if (request.current || state.phase !== "ready") return;
+    if (request.current || state.phase !== "ready" || !draft.trim()) return;
+    const textToSend = draft;
     request.current = sending.current = true;
     setBusy("Returning to the text field…");
     try {
@@ -74,7 +97,7 @@ function DictationPanel() {
       Navigation.CloseSideMenus();
       // Steam's side menu must give focus back before the controller keyboard sends text.
       await new Promise((resolve) => window.setTimeout(resolve, 250));
-      keyboard.ControllerKeyboardSendText(result.value);
+      keyboard.ControllerKeyboardSendText(textToSend);
     } catch (err) {
       toaster.toast({ title: "Voice Input", body: err instanceof Error ? err.message : "Could not send to Steam keyboard." });
       if (mounted.current) setState(idle);
@@ -86,27 +109,42 @@ function DictationPanel() {
 
   const listening = state.phase === "listening";
   const ready = state.phase === "ready";
-  const hint = busy || (listening ? "Listening… Pause to finish, or select Stop." : ready ? "Ready to send. Check the text first." :
-    state.phase === "empty" ? "No speech found. Start a new recording." : state.phase === "error" ? "Voice input is unavailable." :
-    "Focus a text field before opening this panel.");
+  const headline = busy || (listening ? "Listening…" : ready ? "Draft ready" :
+    state.phase === "empty" ? "No speech detected" : state.phase === "error" ? "Voice input unavailable" : "Ready to dictate");
+  const hint = busy || state.error ? null : listening ? "Pause to finish, or select Stop recording." :
+    ready ? "Edit before you send, or copy the draft to keep it." : state.phase === "empty" ? "Try another recording." :
+    "Speak or type here. To send elsewhere, focus its text field before opening Decky.";
 
   return (
     <PanelSection title="Offline dictation">
-      <PanelSectionRow><div role="status">{hint}</div></PanelSectionRow>
-      {state.error && <PanelSectionRow><div role="alert" style={{ overflowWrap: "anywhere" }}>{state.error}</div></PanelSectionRow>}
-      {(listening || ready) && <PanelSectionRow>
-        <div aria-label="Transcript" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: 1.45 }}>
-          {state.text || "Transcript will appear here."}
-        </div>
-      </PanelSectionRow>}
       <PanelSectionRow>
-        <ButtonItem layout="below" disabled={!!busy}
+        <div role="status"><strong>{headline}</strong>{hint && <div>{hint}</div>}</div>
+      </PanelSectionRow>
+      {state.error && <PanelSectionRow><div role="alert" style={{ overflowWrap: "anywhere" }}>{state.error}</div></PanelSectionRow>}
+      <PanelSectionRow>
+        <div ref={draftField}>
+          <TextField label="Draft" value={listening ? state.text : draft} disabled={listening || !!busy}
+            onChange={(event) => { setDraft(event.currentTarget.value); setCopyFeedback(""); }} />
+        </div>
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ButtonItem layout="below" disabled={!!busy || (ready && !draft.trim())}
           onClick={() => ready ? void send() : void update(listening ? finish : start, listening ? "Finishing…" : "Starting microphone…")}>
           {ready ? "Send to text field" : listening ? "Stop recording" : "Start recording"}
         </ButtonItem>
       </PanelSectionRow>
+      <PanelSectionRow>
+        <ButtonItem layout="below" disabled={!!busy || listening || !draft.trim()} onClick={() => void copyDraft()}>
+          Copy
+        </ButtonItem>
+      </PanelSectionRow>
+      {copyFeedback && <PanelSectionRow><div role="status">{copyFeedback}</div></PanelSectionRow>}
       {(listening || ready) && <PanelSectionRow>
-        <ButtonItem layout="below" disabled={!!busy} onClick={() => void update(cancel)}>Discard</ButtonItem>
+        <ButtonItem layout="below" disabled={!!busy} onClick={() => {
+          if (ready) setDraft("");
+          setCopyFeedback("");
+          void update(cancel);
+        }}>Discard</ButtonItem>
       </PanelSectionRow>}
       <PanelSectionRow><small>X-ASR 480 ms · Mandarin and English</small></PanelSectionRow>
     </PanelSection>

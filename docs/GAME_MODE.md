@@ -4,18 +4,23 @@ English | [简体中文](zh-CN/GAME_MODE.md)
 
 This is a hardware-test build. It uses the same Mandarin/English punctuation model and four-path decoding as the Android voice IME. It does not require a service shared across SteamOS sessions. The Qt worker and the Decky worker reuse the same files and local recognizer implementation; each user session owns its own microphone and recognizer.
 
-## One installation for both modes
+## Install the Game Mode plugin
 
-1. Install Decky Loader separately if it is not already present. Open Konsole in SteamOS Desktop Mode as your regular user.
-2. Extract the test bundle to a stable location in your home directory. From inside the new directory run `bash init.sh --with-decky ./deck-voice-input.zip`. A source checkout can instead build the ZIP with `./scripts/build-decky.sh` and pass `.release/deck-voice-input.zip`. Node and pnpm are only needed to build the ZIP, not to install it.
-3. The installer prepares the shared venv and a verified copy of X-ASR, makes the desktop shortcut, and copies the plugin into `~/homebrew/plugins`. Provide a different directory with `--decky-plugins-dir` if Decky is installed elsewhere. The installer may ask for sudo **only to copy the plugin** into a Decky-owned directory. It does not install Decky itself or change system/input permissions. The plugin runs as the signed-in user. Return to Game Mode; restart Steam if the plugin is not listed.
+The desktop installation does **not** add a Decky plugin by default. Install the [Decky Loader](https://decky.xyz/) first, then opt in from the app:
 
-The combined command selects X-ASR in Desktop Mode but preserves an existing rear-button binding. Desktop-only `./init.sh` preserves an explicitly selected local model; use `./init.sh --model xasr` or **Change model / languages** to switch. To move the directory, rerun the combined installer to refresh both paths.
+1. Open **Steam Deck Voice Input** in Desktop Mode and expand **Settings**.
+2. Select **Install Decky plugin…** and confirm. The app checks for Decky's `~/homebrew/plugins` folder before offering anything; it never installs Decky itself.
+3. The installer reuses the verified X-ASR model (or downloads it), copies the plugin files, then restarts Decky Loader if it is active. If Decky runs as a system service or its folder belongs to root, Konsole opens for the Deck password; denying it writes nothing. If Decky was not running, restart the Deck.
+4. Return to Game Mode and open `…` → Decky. **Deck Voice Input** should be listed. A desktop-only install shows **Decky Loader was not found** instead of silently adding nothing.
+
+The terminal alternative remains `bash init.sh --with-decky ./deck-voice-input.zip`; build the ZIP from source with `./scripts/build-decky.sh`, or use the ZIP in the application test bundle. Use `--decky-plugins-dir` for a non-default plugin folder. Only copying into a Decky-owned folder or restarting a system Decky service uses sudo. The plugin runs as the signed-in user and gets no extra privileges.
+
+Installing the Game Mode plugin selects X-ASR in Desktop Mode but preserves an existing rear-button binding. Desktop-only `./init.sh` preserves an explicitly selected local model; use `./init.sh --model xasr` or **Change model / languages** to switch. To move the directory, rerun the combined installer to refresh both paths.
 
 ## Dictate
 
-- **Desktop:** start **Steam Deck Voice Input** from its desktop shortcut, then hold **L5** (or the saved binding) and speak. The existing silence segmentation and typing/paste behavior is unchanged.
-- **Game Mode:** first focus a field that accepts Steam's on-screen keyboard. Open `…` → Decky → **Deck Voice Input**. Select **Start recording**, speak, then pause or select **Stop recording**. Check the preview. **Send to text field** closes the side menus before invoking the same Steam controller-keyboard interface used to send text; **Discard** sends nothing. The plugin does not bind rear buttons in Game Mode.
+- **Desktop:** start **Steam Deck Voice Input** from its desktop shortcut, then hold **L5** (or the saved binding) and speak. Click the app's **Draft** field first to test locally or compose a message. Edit the text and choose **Copy** (or Ctrl+Shift+C while editing) to copy the entire draft. Model, binding, and recognition controls are under **Settings**; diagnostics are under **Activity log**. Dictation into other apps is unchanged.
+- **Game Mode:** first focus a field that accepts Steam's on-screen keyboard. Open `…` → Decky → **Deck Voice Input**. Select **Start recording**, speak, then pause or select **Stop recording**. The result appears in the editable **Draft** field. **Copy** copies the draft without closing the panel or sending it. **Send to text field** closes the side menus and sends the edited draft through Steam's controller keyboard; **Discard** sends nothing. The plugin does not bind rear buttons in Game Mode.
 - No audio or transcripts are written to disk by the game worker. It uses only the local model; it does not honor the Desktop cloud setting. The capture is capped at 30 seconds and discarded when the panel unmounts; unloading the plugin also stops the worker.
 
 This doesn't grant system-wide text insertion. Steam must return focus to the target, and the game or Steam page must accept Steam keyboard text and its Unicode characters. Not all titles, Proton games, or Steam fields handle that the same way. There is no fallback to blind key injection or clipboard manipulation in Game Mode. The Steam API does not report whether the target accepted the text.

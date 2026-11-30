@@ -90,10 +90,11 @@ def main(argv=None):
     save_config(cfg)
     install_shortcut()
     if args.with_decky:
-        from .decky_install import install_decky
+        from .decky_install import active_loader_scope, install_decky, reload_loader
         if name != 'xasr':
             registry.install('xasr')
         install_decky(args.with_decky, args.decky_plugins_dir)
+        print(reload_loader(active_loader_scope()), flush=True)
     problems = []
     if not shutil.which('pw-record'):
         problems.append('pw-record is missing; a PipeWire Linux desktop is required.')

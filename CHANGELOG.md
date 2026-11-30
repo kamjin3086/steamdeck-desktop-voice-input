@@ -2,6 +2,11 @@
 
 English | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.4.0-rc.1 — Steam Deck hardware test
+
+- Install the optional Game Mode plugin from the app after a confirmation dialog; report missing Decky, approval, file-copy, and loader-restart outcomes separately.
+- Restyle the desktop controls with rounded, theme-aware buttons and a focused draft field; keep the status, draft, and actions visible in compact windows.
+
 ## 0.3.0-rc.1 — Steam Deck hardware test
 
 - Use the Android release's X-ASR 480 ms INT8 model for local Mandarin and English dictation.

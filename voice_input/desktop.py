@@ -1,16 +1,21 @@
 """Native desktop window owning a single recognition subprocess."""
-import signal
+import json
 import os
+from pathlib import Path
+import shutil
+import signal
 import sys
+import tempfile
 
 from PySide6.QtCore import QProcess, QTimer, Qt
-from PySide6.QtGui import QAction, QIcon, QGuiApplication
+from PySide6.QtGui import QAction, QIcon, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtNetwork import QLocalServer
-from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QMainWindow,
-                              QMenu, QPlainTextEdit, QPushButton, QSystemTrayIcon,
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QMainWindow,
+                              QMenu, QMessageBox, QPlainTextEdit, QScrollArea, QSystemTrayIcon,
                               QVBoxLayout, QWidget)
 
-from . import models_registry as registry
+from . import decky_install, models_registry as registry
+from .desktop_style import WORKSPACE_STYLE
 from .ui_controls import CommandButton
 from .model_dialog import ModelDialog
 from .bind import binding_label
@@ -118,46 +123,139 @@ class Window(QMainWindow):
         self.exiting = False
         self.setWindowTitle('Voice Input')
         self.setWindowIcon(QIcon(str(ROOT / 'packaging/voice-input.svg')))
-        self.resize(660, 460)
+        self.resize(588, 448)
+        shell = QWidget()
+        shell.setObjectName('voiceWorkspace')
+        shell.setStyleSheet(WORKSPACE_STYLE)
+        self.setCentralWidget(shell)
+        shell_layout = QVBoxLayout(shell)
+        shell_layout.setSpacing(0)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        scroll = self.scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
         body = QWidget()
-        self.setCentralWidget(body)
+        scroll.setWidget(body)
+        shell_layout.addWidget(scroll, 1)
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(14)
-        self.status = QLabel('Starting...')
+        layout.setContentsMargins(24, 24, 24, 12)
+        layout.setSpacing(12)
+
+        header = QVBoxLayout()
+        header.setSpacing(4)
+        self.status = QLabel('Starting…')
         font = self.status.font()
-        font.setPointSize(18)
+        font.setPointSize(21)
+        font.setBold(True)
         self.status.setFont(font)
-        layout.addWidget(self.status)
+        self.status.setWordWrap(True)
+        header.addWidget(self.status)
         self.hint = QLabel()
         self.hint.setWordWrap(True)
-        layout.addWidget(self.hint)
+        header.addWidget(self.hint)
         self.refresh_binding()
+        layout.addLayout(header)
+        layout.addSpacing(8)
+
+        draft_heading = QHBoxLayout()
+        draft_label = QLabel('Draft')
+        draft_font = draft_label.font()
+        draft_font.setBold(True)
+        draft_label.setFont(draft_font)
+        draft_heading.addWidget(draft_label, 1)
+        self.copy_draft_button = CommandButton('Copy')
+        self.copy_draft_button.setObjectName('copyDraft')
+        self.copy_draft_button.setAccessibleName('Copy draft')
+        self.copy_draft_button.setMinimumSize(84, 40)
+        self.copy_draft_button.setToolTip('Copy the entire draft (Ctrl+Shift+C)')
+        self.copy_draft_button.setEnabled(False)
+        draft_heading.addWidget(self.copy_draft_button)
+        layout.addLayout(draft_heading)
+        self.draft = QPlainTextEdit()
+        self.draft.setAccessibleName('Draft')
+        self.draft.setPlaceholderText('Click here to try dictation or type a draft.')
+        self.draft.setTabChangesFocus(True)
+        self.draft.setMinimumHeight(144)
+        draft_label.setBuddy(self.draft)
+        layout.addWidget(self.draft, 1)
+        self.draft.textChanged.connect(self.draft_changed)
+        self.copy_draft_button.clicked.connect(self.copy_draft)
+        self.copy_shortcut = QShortcut(QKeySequence('Ctrl+Shift+C'), self.draft)
+        self.copy_shortcut.setContext(Qt.WidgetShortcut)
+        self.copy_shortcut.activated.connect(self.copy_draft)
+
+        divider = QFrame()
+        divider.setFrameShape(QFrame.HLine)
+        divider.setFrameShadow(QFrame.Plain)
+        divider.setStyleSheet('color: palette(mid);')
+        shell_layout.addWidget(divider)
+        footer = QHBoxLayout()
+        footer.setContentsMargins(24, 12, 24, 20)
+        footer.setSpacing(8)
+        self.settings_button = CommandButton('Settings')
+        self.activity_button = CommandButton('Activity log')
+        self.exit_button = CommandButton('Quit application')
+        for button in (self.settings_button, self.activity_button):
+            button.setCheckable(True)
+            button.setMinimumHeight(40)
+            footer.addWidget(button)
+        footer.addStretch(1)
+        self.exit_button.setMinimumHeight(40)
+        self.exit_button.clicked.connect(self.shutdown)
+        footer.addWidget(self.exit_button)
+        shell_layout.addLayout(footer)
+
+        self.settings = QWidget()
+        details = QVBoxLayout(self.settings)
+        details.setContentsMargins(0, 8, 0, 0)
+        details.setSpacing(8)
         self.model = QLabel()
         self.model.setWordWrap(True)
-        layout.addWidget(self.model)
-        self.model_button = CommandButton('Change model / languages')
-        self.model_button.setMinimumHeight(40)
-        self.model_button.clicked.connect(self.change_model)
-        layout.addWidget(self.model_button)
+        details.addWidget(self.model)
         self.refresh_model()
-        row = QHBoxLayout()
+        self.model_button = CommandButton('Change model / languages')
+        self.model_button.clicked.connect(self.change_model)
+        self.bind_button = CommandButton('Rebind button')
         self.start_button = CommandButton('Start recognition')
         self.stop_button = CommandButton('Stop recognition')
-        self.bind_button = CommandButton('Rebind button')
-        for button in (self.start_button, self.stop_button, self.bind_button):
-            button.setMinimumHeight(42)
-            row.addWidget(button)
-        layout.addLayout(row)
+        for buttons in ((self.model_button, self.bind_button), (self.start_button, self.stop_button)):
+            row = QHBoxLayout()
+            row.setSpacing(8)
+            for button in buttons:
+                button.setMinimumHeight(40)
+                row.addWidget(button, 1)
+            details.addLayout(row)
+        details.addSpacing(8)
+        self.decky_button = CommandButton('Install Decky plugin…')
+        self.decky_button.setMinimumHeight(40)
+        self.decky_button.clicked.connect(self.install_decky_plugin)
+        details.addWidget(self.decky_button)
+        self.decky_status = QLabel('Optional: adds Voice Input to Game Mode.')
+        self.decky_status.setTextFormat(Qt.PlainText)
+        self.decky_status.setWordWrap(True)
+        details.addWidget(self.decky_status)
+        self.decky_process = QProcess(self)
+        self.decky_process.setWorkingDirectory(str(ROOT))
+        self.decky_process.finished.connect(self.decky_install_finished)
+        self.decky_process.errorOccurred.connect(self.decky_install_error)
+        self.decky_result_dir = None
+        self.settings.hide()
+        self.settings_button.toggled.connect(self.toggle_settings)
+        layout.addWidget(self.settings)
+
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
+        self.log.setAccessibleName('Activity log')
         self.log.setPlaceholderText('Startup details, transcripts, and errors appear here.')
         self.log.document().setMaximumBlockCount(500)
-        layout.addWidget(self.log, 1)
-        self.exit_button = CommandButton('Quit application')
-        self.exit_button.setMinimumHeight(38)
-        self.exit_button.clicked.connect(self.shutdown)
-        layout.addWidget(self.exit_button)
+        self.log.setFixedHeight(120)
+        self.log.hide()
+        self.activity_button.toggled.connect(self.toggle_activity)
+        layout.addWidget(self.log)
+        self.detail_target = None
+        self.detail_timer = QTimer(self)
+        self.detail_timer.setSingleShot(True)
+        self.detail_timer.timeout.connect(self.scroll_to_details)
         self.worker = QProcess(self)
         self.worker.setWorkingDirectory(str(ROOT))
         params = QProcess.UnixProcessParameters()
@@ -194,6 +292,86 @@ class Window(QMainWindow):
             self.tray.show()
         QTimer.singleShot(0, self.start)
 
+    def toggle_settings(self, shown):
+        self.show_details(self.settings, shown)
+
+    def toggle_activity(self, shown):
+        self.show_details(self.log, shown)
+
+    def show_details(self, panel, shown):
+        panel.setVisible(shown)
+        if shown:
+            # The panel's geometry is updated on the next layout pass.
+            self.detail_target = panel
+            self.detail_timer.start(0)
+
+    def scroll_to_details(self):
+        panel, self.detail_target = self.detail_target, None
+        if panel is not None and panel.isVisible():
+            self.scroll.ensureWidgetVisible(panel, 0, 12)
+
+    def install_decky_plugin(self):
+        if self.decky_result_dir is not None:
+            return
+        try:
+            plan = decky_install.plan_install()
+        except (OSError, RuntimeError) as exc:
+            self.decky_status.setText(str(exc))
+            return
+        terminal = shutil.which('konsole')
+        if plan.needs_terminal and not terminal:
+            self.decky_status.setText('Administrator approval needs Konsole. Open a terminal in this folder and run bash init.sh --with-decky ./deck-voice-input.zip.')
+            return
+        message = ('Add Deck Voice Input to your existing Decky Loader?\n\n'
+                   'This reuses the X-ASR model or downloads it if missing. Your desktop model and button binding stay unchanged.')
+        if plan.loader_scope:
+            message += '\n\nDecky Loader will restart so it can pick up the plugin. Other Decky plugins may briefly reload.'
+        if terminal:
+            message += '\n\nKonsole will show progress and asks for your Deck password only if Decky needs it.'
+        if QMessageBox.question(self, 'Install Decky plugin', message,
+                                QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) != QMessageBox.Yes:
+            return
+        self.decky_result_dir = tempfile.TemporaryDirectory(prefix='voice-decky-result-')
+        result = Path(self.decky_result_dir.name) / 'result.json'
+        command = [sys.executable, '-u', '-m', 'voice_input.decky_install', '--result', str(result)]
+        if terminal:
+            command = [terminal, '--nofork', '-e', *command]
+        self.decky_status.setText('Installing plugin… Check the terminal if it asks for approval.')
+        self.decky_button.setEnabled(False)
+        self.decky_process.start(command[0], command[1:])
+
+    def decky_install_error(self, error):
+        if error == QProcess.FailedToStart:
+            self.decky_install_finished()
+
+    def decky_install_finished(self, *_):
+        directory = self.decky_result_dir
+        if directory is None:
+            return
+        self.decky_result_dir = None
+        try:
+            result = json.loads((Path(directory.name) / 'result.json').read_text(encoding='utf-8'))
+            self.decky_status.setText(result['message'])
+            if result['installed']:
+                self.decky_button.setText('Reinstall Decky plugin…')
+        except (OSError, ValueError, KeyError):
+            self.decky_status.setText('Installation did not finish. If the terminal was closed or approval denied, try again.')
+        finally:
+            directory.cleanup()
+            self.decky_button.setEnabled(True)
+        if self.exiting:
+            self.maybe_quit()
+
+    def draft_changed(self):
+        self.copy_draft_button.setText('Copy')
+        self.copy_draft_button.setEnabled(bool(self.draft.toPlainText().strip()))
+
+    def copy_draft(self):
+        text = self.draft.toPlainText()
+        if text.strip():
+            self.app.clipboard().setText(text)
+            self.copy_draft_button.setText('Copied')
+
     def reveal(self):
         self.showNormal()
         self.raise_()
@@ -221,7 +399,7 @@ class Window(QMainWindow):
 
     def refresh_binding(self):
         label = binding_label(load_config().get('trigger'))
-        self.hint.setText(f'Current activation button: {label}\nHold to dictate; release to deactivate. Pauses finalize text segments.')
+        self.hint.setText(f'Hold {label} to speak. Release to finish.')
 
     def bind(self):
         if self.model_dialog is not None:
@@ -336,11 +514,11 @@ class Window(QMainWindow):
             text = line.decode('utf-8', errors='replace')
             self.log.appendPlainText(text)
             if '== Ready' in text:
-                self.status.setText('Ready - hold your activation button')
+                self.status.setText('Ready to dictate')
             elif text.startswith('●'):
-                self.status.setText('Listening - release to stop')
+                self.status.setText('Listening…')
             elif text.startswith('○') and 'continue listening' not in text:
-                self.status.setText('Ready - hold your activation button')
+                self.status.setText('Ready to dictate')
 
     def finished(self, code, _status):
         self.read_output()
@@ -350,7 +528,9 @@ class Window(QMainWindow):
         self.start_button.setEnabled(True)
         self.bind_button.setEnabled(True)
         self.stop_button.setEnabled(False)
-        self.status.setText('Stopped' if code == 0 else 'Startup or recognition failed - see the log')
+        self.status.setText('Recognition stopped' if code == 0 else 'Recognition unavailable')
+        if code and not self.stop_requested and not self.exiting:
+            self.activity_button.setChecked(True)
         if self.exiting:
             self.maybe_quit()
         elif self.model_dialog is not None:
@@ -363,7 +543,7 @@ class Window(QMainWindow):
 
     def maybe_quit(self):
         preparing = self.model_dialog is not None and self.model_dialog.process.state() != QProcess.NotRunning
-        if self.exiting and self.worker.state() == QProcess.NotRunning and not preparing:
+        if self.exiting and self.worker.state() == QProcess.NotRunning and not preparing and self.decky_result_dir is None:
             self.app.quit()
 
     def shutdown(self):

@@ -4,18 +4,23 @@
 
 这是待 Steam Deck 真机验收的测试构建。桌面和游戏模式共用一套 X-ASR 模型文件和识别实现，各自拥有录音进程和模型实例；不依赖跨会话后台服务。模型是 Android 版同款 X-ASR 480 ms INT8 中英标点版，使用四路径解码。
 
-## 一次安装两个模式
+## 安装游戏模式插件
 
-1. Steam Deck 上先安装 Decky Loader（如果已经有，不用重复安装）。切到桌面模式，用普通 Deck 用户打开 Konsole。
-2. 将测试包解压到家目录内一个固定位置。在解压后的目录执行 `bash init.sh --with-decky ./deck-voice-input.zip`。如果从源码构建，先运行 `./scripts/build-decky.sh`，再传入 `.release/deck-voice-input.zip`。解压后的测试包不需要 Node 或 pnpm。
-3. 安装命令准备共用 Python 环境、下载和校验一次 X-ASR、创建桌面快捷方式，并向 `~/homebrew/plugins` 写入插件。如果 Decky 在别处，通过 `--decky-plugins-dir` 指定。只有向 Decky 管理的目录复制插件文件时可能请求 sudo；不会修改系统或设备权限。回到游戏模式，没看到插件时重启 Steam。
+桌面版**默认不装** Decky 插件。先自行安装 [Decky Loader](https://decky.xyz/)，再在应用里手动确认：
 
-双模式安装会给桌面选择 X-ASR，保留已有背键绑定。单独运行 `./init.sh` 会保留已有的本地模型选择；可用 `./init.sh --model xasr` 或桌面 GUI 切换。搬动目录后要重跑双模式安装命令，更新桌面快捷方式和 Decky 的路径。
+1. 桌面模式打开 **Steam Deck Voice Input**，展开 **Settings**。
+2. 点 **Install Decky plugin…** 并确认。应用会先检查 Decky 的 `~/homebrew/plugins` 是否存在，不会替你安装 Decky。
+3. 确认后复用已校验的 X-ASR（缺了才下载），复制插件文件，并在 Decky 正在运行时重启它。如果 Decky 是系统服务或目录归 root，会打开 Konsole 让你输入 Deck 密码；取消授权不会写入任何文件。Decky 当时没运行的话，需要重启 Deck。
+4. 回到游戏模式，打开 `…` → Decky，列表里应出现 **Deck Voice Input**。只装了桌面版时，应用会明确提示找不到 Decky，而不是装作已安装。
+
+仍可用终端执行 `bash init.sh --with-decky ./deck-voice-input.zip`；从源码构建 ZIP 用 `./scripts/build-decky.sh`，测试包内也自带 ZIP。自定义插件目录用 `--decky-plugins-dir`。只有向 Decky 管理的目录复制文件、或重启系统级 Decky 服务时才用 sudo；插件本身以登录用户身份运行，没有额外权限。
+
+安装游戏模式插件会给桌面选择 X-ASR，但保留已有背键绑定。单独运行 `./init.sh` 会保留已有的本地模型选择；可用 `./init.sh --model xasr` 或桌面 GUI 切换。搬动目录后要重跑双模式安装命令，更新桌面快捷方式和 Decky 的路径。
 
 ## 使用
 
-- **桌面模式：**从快捷方式启动 **Steam Deck Voice Input** 后，按住 **L5**（或原来绑定的键）说话。保留原来的分段输入，松手结束。
-- **游戏模式：**先让支持 Steam 屏幕键盘的输入框获得焦点，再打开 `…` → Decky → **Deck Voice Input**。点 **Start recording** 录音，停顿或点 **Stop recording** 结束。确认预览后点 **Send to text field**，插件关闭侧栏并通过 Steam 屏幕键盘的文本接口发送；**Discard** 放弃，不会输入。本版游戏模式不占用背键。
+- **桌面模式：**从快捷方式启动 **Steam Deck Voice Input** 后，按住 **L5**（或原来绑定的键）说话。保留原来的分段输入，松手结束。想在应用内试说或整理文字，先点 **Draft** 文本框，说完可编辑，再点 **Copy** 复制整个草稿（编辑时也可按 Ctrl+Shift+C）。模型、背键和启停选项位于 **Settings**；日志位于 **Activity log**。
+- **游戏模式：**先让支持 Steam 屏幕键盘的输入框获得焦点，再打开 `…` → Decky → **Deck Voice Input**。点 **Start recording** 录音，停顿或点 **Stop recording** 结束。识别结果会填入可编辑的 **Draft** 文本框。点 **Copy** 只复制，不关闭面板、不发送；点 **Send to text field** 会关闭侧栏并通过 Steam 屏幕键盘发送编辑后的草稿；**Discard** 放弃，不会输入。本版游戏模式不占用背键。
 - 每轮最多 30 秒。游戏插件仅用离线模型，不读取桌面云识别设置，也不将录音和识别文本写盘。离开录音面板会丢弃本轮，卸载插件时会结束录音进程。
 
 游戏模式不保证所有游戏或 Proton 应用都接受文字。目标必须在侧栏关闭后恢复焦点，并能接收 Steam 键盘发出的字符；Steam 接口不报告目标是否接收成功。本版不使用 KDE 剪贴板或盲发按键作后备。
