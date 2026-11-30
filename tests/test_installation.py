@@ -71,8 +71,8 @@ class InstallationTest(unittest.TestCase):
                  patch('builtins.input', side_effect=AssertionError('installation must not prompt')), \
                  contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(setup.main(['--no-launch']), 0)
-                self.assertEqual(install.call_args.args[0], selected or 'sensevoice')
-                self.assertEqual(save.call_args.args[0]['asr']['model'], selected or 'sensevoice')
+                self.assertEqual(install.call_args.args[0], selected or 'xasr')
+                self.assertEqual(save.call_args.args[0]['asr']['model'], selected or 'xasr')
 
     def test_partial_model_directory_fails_verification(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(models_registry, 'MODELS_DIR', temp):

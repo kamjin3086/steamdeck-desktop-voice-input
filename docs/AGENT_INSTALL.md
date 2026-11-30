@@ -2,7 +2,7 @@
 
 English | [简体中文](zh-CN/AGENT_INSTALL.md)
 
-Use this procedure when a user gives you the repository URL and asks you to install it. The intended host is the user's Steam Deck in **Desktop Mode**. A remote agent may prepare files, but final GUI/audio checks must run in the user's graphical session. Gaming Mode is unsupported.
+Use this procedure when a user gives you the repository URL and asks you to install it. The intended host is the user's Steam Deck in **Desktop Mode**. A remote agent may prepare files, but final GUI/audio checks must run in the user's graphical session. For the optional Decky path, use [Game Mode](GAME_MODE.md); do not claim game text insertion without a real Deck check.
 
 ## 1. Inspect the target
 
@@ -24,7 +24,7 @@ Completion: the target host/session and checkout are identified. If you are on a
 
 ## 2. Install the default language group
 
-A fresh installation automatically uses SenseVoice for Mandarin, English, Cantonese, Japanese, and Korean. Do not prompt the user to pick a model during installation. The GUI provides three language groups afterward: Common languages (SenseVoice), Global languages (Qwen3-ASR), and More languages (Omnilingual ASR).
+A fresh installation defaults to X-ASR for Mandarin and English mixed speech. Do not prompt for a model. SenseVoice, Qwen3-ASR, and Omnilingual remain available in the GUI.
 
 For a new checkout:
 
@@ -36,7 +36,7 @@ cd steamdeck-desktop-voice-input
 VOICE_INPUT_NO_PAUSE=1 bash init.sh --no-launch
 ```
 
-Repeat installation preserves a previously selected local model. `--model sensevoice` can explicitly restore the default if requested; other model overrides are advanced CLI options, not a required installation decision. Language detection is automatic for the three GUI groups.
+Repeat installation preserves a previously selected local model. `--model xasr` can explicitly restore the default. Other model overrides are advanced CLI options, not a required installation decision.
 
 The installer checks/repairs `.venv`, installs binary Python packages, verifies/downloads the model, loads it, preserves an existing trigger binding, creates or repairs the desktop/application-menu shortcut, and checks runtime prerequisites. Existing valid model files are reused. Downloads can be large; do not download every model just to install one.
 
@@ -67,7 +67,7 @@ Launch `./desktop.sh`. Confirm that the window opens, a taskbar entry is availab
 
 Ask the user to focus a disposable text field and hold L5 while saying two phrases with a pause between them. They should keep holding through the pause, then release. Check that the phrases are inserted once, capture continues across the pause, and release ends recording. Confirm that changing the foreground input field changes the destination of subsequent injected text.
 
-Verify **Change model / languages** displays three groups and language descriptions, then visible download/progress states when selecting a missing model. Cancellation/failure must retain the previous selection, success must persist it, and switching back should reuse cached files. Close the window using X and confirm the application exits; minimizing should keep it running.
+Verify **Change model / languages** displays model options and language descriptions, then visible download/progress states when selecting a missing model. Cancellation/failure must retain the previous selection, success must persist it, and switching back should reuse cached files. Close the window using X and confirm the application exits; minimizing should keep it running.
 
 To test rebinding, use **Rebind button**. Verify the candidate label, then test **Cancel** first: the old binding must remain. If the user wants a replacement, repeat and choose **Confirm**, then verify the new button with a live recording. Custom bindings must survive rerunning the installer.
 

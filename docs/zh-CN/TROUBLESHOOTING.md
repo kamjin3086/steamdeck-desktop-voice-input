@@ -2,7 +2,7 @@
 
 [English](../TROUBLESHOOTING.md) | [中文首页](../../README.zh-CN.md)
 
-请在 **SteamOS 桌面模式**下使用，目前不支持游戏模式。
+本页主要介绍 **SteamOS 桌面模式**；可选的 Decky 插件和游戏兼容性见 [游戏模式](GAME_MODE.md)。
 
 ## 安装或启动失败
 
@@ -26,7 +26,7 @@ Steam Input 可能消费或重映射某个按键。背键使用原始 HID 报告
 
 在 Plasma 音频设置中检查麦克风选择和增益，避免音量过大导致削波。使用 `./run.sh --meter --debug` 查看电平，需要时通过 `--mic <PipeWire节点>` 选择音源。拔插或切换麦克风后可能需要重启应用。
 
-默认 SenseVoice 支持中、英、粤、日、韩。其他主要语言可在 GUI 中选择 Qwen3-ASR，对应“全球主要语言”；更多小语种可选 Omnilingual ASR，对应“更多语言”。覆盖更广不意味着识别更准，中英混合仍需实测。
+默认 X-ASR 支持普通话和英语混说。粤语、日语、韩语可用 SenseVoice。其他主要语言可在 GUI 中选择 Qwen3-ASR，对应“全球主要语言”；更多小语种可选 Omnilingual ASR，对应“更多语言”。覆盖更广不意味着识别更准，中英混合仍需实测。
 
 停顿时正常行为是输入已完成片段，并在持续按住时继续录音。分段过早可提高 `auto_stop.silence_ms`。录音意外停止时，查看日志是否有进程异常或设备故障。
 

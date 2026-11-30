@@ -36,7 +36,7 @@
 | `language` | `auto` | 自动语言检测；旧 Whisper 或云端也可设置 `en` 等语言提示 |
 | `provider` | `cpu` | sherpa-onnx 执行后端 |
 
-首次安装无需选择模型，默认 SenseVoice。GUI 的 **Change model / languages** 支持三组语言方案、可见下载进度、取消和加载成功后保存。重复运行安装器保留已选模型。`--model` 和 `--language` 仍可用于高级命令行覆盖。
+首次安装无需选择模型，默认 X-ASR。GUI 的 **Change model / languages** 提供语言方案、可见下载进度、取消和加载成功后保存。重复运行安装器保留已选模型。`--model` 和 `--language` 仍可用于高级命令行覆盖。
 
 ## 静音与分段限制
 

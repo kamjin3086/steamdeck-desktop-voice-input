@@ -27,6 +27,10 @@ class Session:
     def finish(self) -> str:
         raise NotImplementedError
 
+    def at_endpoint(self) -> bool:
+        """True when a streaming engine has detected the end of speech."""
+        return False
+
     def cancel(self) -> None:
         """Discard unfinished recognition; the default implementation does nothing."""
 

@@ -74,13 +74,19 @@ class AudioStream:
 
     def stop(self) -> None:
         self._running = False
-        if self._proc:
-            self._proc.terminate()
+        proc, self._proc = self._proc, None
+        if proc is not None:
+            proc.terminate()
             try:
-                self._proc.wait(timeout=3)
+                proc.wait(timeout=3)
             except subprocess.TimeoutExpired:
-                self._proc.kill()
-            self._proc = None
+                proc.kill()
+                proc.wait()
+        if self._reader is not None:
+            self._reader.join(timeout=1)
+            self._reader = None
+        if proc is not None and proc.stdout is not None:
+            proc.stdout.close()
 
     def __enter__(self) -> "AudioStream":
         self.start()

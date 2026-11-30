@@ -20,7 +20,7 @@ python3 -m venv .venv
 - `backends/`: shared session interface, local sherpa-onnx, cloud/LAN WAV requests.
 - `models_registry.py`, `models.json`: download, required-file checks, optional SHA-256 validation.
 - `inject.py`, `uinput_kbd.py`: keyboard injection and Unicode clipboard paste.
-- `model_dialog.py`, `model_manager.py`: three language groups, cancelable preparation subprocess, visible progress, and commit-on-success selection.
+- `model_dialog.py`, `model_manager.py`: model choices, cancelable preparation subprocess, visible progress, and commit-on-success selection.
 - `setup.py`, `runtime.py`: installation, shortcuts, per-checkout process ownership and stopping.
 
 A physical hold may contain many recognition sessions. Silence or a 60-second limit finishes the current session while retaining the physical hold. Preserve the audio cursor at segment boundaries so finalization/injection does not duplicate or skip buffered audio. Release finishes the last session. The model stays loaded in the worker across holds.
@@ -48,6 +48,10 @@ Several older test scripts execute at import and some require real devices, so u
 
 `test_streaming.py` needs the downloaded zh14m model and its bundled WAV sample. `smoke.py`, `e2e_inject.py`, `e2e_loop.py`, and `spike_qt.py` are manual device/desktop integration checks; injection tests can type into the live desktop. Run them only in a disposable local desktop session. Offscreen tests validate lifecycle logic, not actual taskbar behavior, microphone quality, or L5 accessibility.
 
+## Game Mode worker
+
+`voice_input.game_mode` is a separate worker with a small JSON line protocol (`prepare`, `start`, `status`, `finish`, `cancel`, `take`). `take` consumes a completed generation once; Decky sends the result via Steam's controller keyboard after closing the panel. `decky/main.py` runs the worker in the shared installation's venv under Decky's unprivileged host user. Frontend and test-bundle builds use `scripts/build-decky.sh` and `scripts/build-deck-test-bundle.sh`; see [Game Mode](GAME_MODE.md) for the hardware acceptance matrix.
+
 ## Changes and contributions
 
 Keep UI labels, errors, code comments, and test descriptions in English. Maintain English and Simplified Chinese companion documentation with reciprocal language links. Represent multilingual ASR/Unicode fixtures with Unicode escapes; preserving those samples is necessary for testing non-ASCII injection and recognition. Keep focused tests for behavior changes. Model files, recordings, local credentials, and transcript logs must remain untracked.
@@ -56,4 +60,4 @@ To add a model, extend models.json with its upstream URL, directory, language/st
 
 MIT applies to application contributions. Model weights and dependencies retain their own upstream licenses; maintain THIRD_PARTY_NOTICES.md when adding dependencies or redistributing assets.
 
-Current GUI backends are SenseVoice, Qwen3-ASR, and Omnilingual CTC; legacy transducer/Whisper models remain compatible. Qwen3 requires conv_frontend, encoder, decoder and tokenizer files. Single-file models select the matching constructor from catalog metadata. Extraction and verification happen in staging before replacing an installation. Window close and desktop-session shutdown stop an isolated process group; bounded escalation also cleans up its recording subprocess.
+Current GUI backends are X-ASR, SenseVoice, Qwen3-ASR, and Omnilingual CTC; legacy transducer/Whisper models remain compatible. Qwen3 requires conv_frontend, encoder, decoder and tokenizer files. Single-file models select the matching constructor from catalog metadata. Extraction and verification happen in staging before replacing an installation. Window close and desktop-session shutdown stop an isolated process group; bounded escalation also cleans up its recording subprocess.

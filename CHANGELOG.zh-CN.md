@@ -2,7 +2,12 @@
 
 [English](CHANGELOG.md) | [中文首页](README.zh-CN.md)
 
-## 尚未发布
+## 0.3.0-rc.1 — Steam Deck 真机测试版
+
+- 接入 Android 版同款 X-ASR 480 ms INT8，离线识别普通话、英语及混说。
+- 桌面模式保留 L5 和自定义背键；游戏模式新增 Decky 面板，预览后经 Steam 键盘发送。
+- `bash init.sh --with-decky ./deck-voice-input.zip` 一次安装两个入口，共用校验过的模型文件，不共用进程。
+- 游戏模式的麦克风、焦点和上屏仍需 Steam Deck 真机验收。
 
 - 推荐安装到 `~/.local/share/steamdeck-desktop-voice-input`，避开 AppImage 常用的 `~/Applications`，并补充迁移说明。
 

@@ -14,7 +14,7 @@ import time
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG_PATH = os.path.join(PROJECT_ROOT, "models.json")
-DEFAULT_MODEL = "sensevoice"
+DEFAULT_MODEL = "xasr"
 
 MODELS_DIR = os.path.join(PROJECT_ROOT, "models")
 
@@ -52,7 +52,9 @@ def is_installed(name: str) -> bool:
     if not os.path.isdir(path):
         return False
     spec = get(name)
-    required = spec.get("files") or {}
+    required = dict(spec.get("files") or {})
+    if spec.get("vocab_sha256"):
+        required["bpe.vocab"] = spec["vocab_sha256"]
     if required:
         return all(os.path.exists(os.path.join(path, f)) for f in required)
 
@@ -88,7 +90,10 @@ def verify(name: str, *, path: str | None = None) -> list[str]:
             problems.append("Missing streaming model joiner")
     except FileNotFoundError as exc:
         problems.append(str(exc))
-    for filename, expected in (spec.get("files") or {}).items():
+    expected_files = dict(spec.get("files") or {})
+    if spec.get("vocab_sha256"):
+        expected_files["bpe.vocab"] = spec["vocab_sha256"]
+    for filename, expected in expected_files.items():
         target = os.path.join(path, filename)
         if not os.path.exists(target):
             problems.append(f"Missing {filename}")
@@ -141,12 +146,16 @@ def install(name: str, on_progress=None, on_phase=None) -> str:
                 block = resp.read(1 << 16)
                 if not block:
                     break
-                out.write(block)
                 done += len(block)
+                if spec.get("archive_sha256") and done > spec["archive_bytes"]:
+                    raise RuntimeError("Model archive exceeds its pinned size")
+                out.write(block)
                 if on_progress:
                     on_progress(done, total)
         os.replace(part, archive)
 
+        if spec.get("archive_sha256") and sha256(archive) != spec["archive_sha256"]:
+            raise RuntimeError("Model archive SHA-256 verification failed")
         phase("extracting")
         with tarfile.open(archive, "r:bz2") as tar:
             tmpdir = tempfile.mkdtemp(dir=MODELS_DIR)
@@ -154,6 +163,9 @@ def install(name: str, on_progress=None, on_phase=None) -> str:
                 tar.extractall(tmpdir, filter="data")
                 inner = os.path.join(tmpdir, spec["dir"])
                 source = inner if os.path.isdir(inner) else tmpdir
+                if spec.get("vocab_sha256"):
+                    from .backends.local_sherpa import export_bpe_vocab
+                    export_bpe_vocab(source)
                 phase("verifying")
                 problems = verify(name, path=source)
                 if problems:

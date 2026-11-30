@@ -20,7 +20,7 @@ python3 -m venv .venv
 - `backends/`：公共识别会话接口、本地 sherpa-onnx、云端或局域网 WAV 请求。
 - `models_registry.py`、`models.json`：下载、必要文件检查和可选 SHA-256 校验。
 - `inject.py`、`uinput_kbd.py`：键盘注入和 Unicode 剪贴板粘贴。
-- `model_dialog.py`、`model_manager.py`：三组语言方案、可取消的模型准备子进程、可见进度与成功后的配置保存。
+- `model_dialog.py`、`model_manager.py`：语言方案、可取消的模型准备子进程、可见进度与成功后的配置保存。
 - `setup.py`、`runtime.py`：安装、快捷方式、按项目副本管理和停止进程。
 
 一次物理长按可以包含多个识别会话。静音或达到 60 秒限制时结束当前会话，但保留按住状态。分段边界应保留音频游标，避免收尾和注入期间的音频被重复读取或遗漏。释放按键时完成最后一段，模型在识别进程中跨会话保持加载。
@@ -56,4 +56,4 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -p test
 
 应用代码贡献采用 MIT。模型和依赖仍适用各自的上游许可证；添加依赖或重新分发资源时应维护[第三方说明](../../THIRD_PARTY_NOTICES.zh-CN.md)。
 
-当前三组后端为 SenseVoice、Qwen3-ASR 和 Omnilingual CTC。旧 transducer / Whisper 保留兼容。Qwen3 需要 conv_frontend、encoder、decoder 和 tokenizer 文件；单文件 SenseVoice / Omnilingual 根据目录元数据选择对应构造器。模型先在临时目录解压和校验，再替换目标目录。窗口关闭和桌面会话退出会停止独立进程组，超时后清理识别进程及录音子进程。
+当前 GUI 模型为 X-ASR、SenseVoice、Qwen3-ASR 和 Omnilingual CTC。旧 transducer / Whisper 保留兼容。Qwen3 需要 conv_frontend、encoder、decoder 和 tokenizer 文件；单文件 SenseVoice / Omnilingual 根据目录元数据选择对应构造器。模型先在临时目录解压和校验，再替换目标目录。窗口关闭和桌面会话退出会停止独立进程组，超时后清理识别进程及录音子进程。

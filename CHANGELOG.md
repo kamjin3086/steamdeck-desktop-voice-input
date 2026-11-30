@@ -2,7 +2,12 @@
 
 English | [简体中文](CHANGELOG.zh-CN.md)
 
-## Unreleased
+## 0.3.0-rc.1 — Steam Deck hardware test
+
+- Use the Android release's X-ASR 480 ms INT8 model for local Mandarin and English dictation.
+- Keep Desktop Mode's L5 and custom bindings; add a Decky panel for preview and explicit sending through the Steam keyboard.
+- Install both paths together with `bash init.sh --with-decky ./deck-voice-input.zip`. Both modes share verified model files, not a process.
+- Game Mode microphone, focus and text delivery still need Steam Deck hardware validation.
 
 - Recommend `~/.local/share/steamdeck-desktop-voice-input` instead of the AppImage-oriented `~/Applications` directory, with migration instructions.
 

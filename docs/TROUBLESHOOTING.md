@@ -2,7 +2,7 @@
 
 English | [简体中文](zh-CN/TROUBLESHOOTING.md)
 
-Use **SteamOS Desktop Mode**. Gaming Mode is unsupported.
+This page primarily covers **SteamOS Desktop Mode**. See [Game Mode](GAME_MODE.md) for the optional Decky panel and title compatibility.
 
 ## Installation or startup fails
 
@@ -26,7 +26,7 @@ A non-Deck development host will normally report no Deck controller. That is an 
 
 Check the microphone selection and gain in Plasma audio settings. Avoid clipping. Use `./run.sh --meter --debug` and, if necessary, `--mic <PipeWire-node>` to select a source. Unplugged or switched microphones may require restarting the app.
 
-The default SenseVoice group supports Mandarin, English, Cantonese, Japanese and Korean. Use the GUI Global languages group for Qwen3-ASR or More languages for Omnilingual ASR. Broader coverage does not guarantee higher accuracy; mixed Chinese/English needs real recording checks.
+The default X-ASR group supports Mandarin and English, including mixed speech. SenseVoice adds Cantonese, Japanese and Korean. Use the GUI Global languages group for Qwen3-ASR or More languages for Omnilingual ASR. Broader coverage does not guarantee higher accuracy; mixed Chinese/English needs real recording checks.
 
 A pause normally inserts the completed segment and continues capture while held. If speech is split too early, increase `auto_stop.silence_ms`. If capture stops unexpectedly, inspect the log for a crashed process or device failure.
 

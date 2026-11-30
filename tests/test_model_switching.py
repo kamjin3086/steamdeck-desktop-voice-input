@@ -40,12 +40,14 @@ class ModelSwitchingTest(unittest.TestCase):
         dialog.process = proc
         return dialog, proc
 
-    def test_exactly_three_language_groups(self):
-        self.assertEqual(list(registry.selectable_models()), ['sensevoice', 'qwen3', 'omnilingual'])
-        self.assertEqual(registry.DEFAULT_MODEL, 'sensevoice')
+    def test_selectable_models_include_xasr_as_the_fresh_install_default(self):
+        self.assertEqual(list(registry.selectable_models()), ['xasr', 'sensevoice', 'qwen3', 'omnilingual'])
+        self.assertEqual(registry.DEFAULT_MODEL, 'xasr')
         dialog, _ = self.make_dialog()
-        self.assertEqual(dialog.choices.count(), 3)
+        self.assertEqual(dialog.choices.count(), 4)
         self.assertIn('Cantonese', dialog.details.text())
+        dialog.choices.setCurrentIndex(dialog.choices.findData('xasr'))
+        self.assertIn('X-ASR', dialog.details.text())
         dialog.reject()
 
     def test_success_saves_only_after_loading_and_reuses_an_installed_model(self):

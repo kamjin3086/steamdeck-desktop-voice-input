@@ -1,0 +1,10 @@
+{
+  "name": "Deck Voice Input",
+  "author": "kamjin3086",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["accessibility", "voice", "offline"],
+    "description": "Dictate with X-ASR and send text through the Steam keyboard. Requires the shared Desktop installation."
+  }
+}

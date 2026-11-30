@@ -58,12 +58,17 @@ def main(argv=None):
     parser.add_argument('--model', choices=list(registry.models()))
     parser.add_argument('--language', help='Recognition language hint, e.g. en or zh')
     parser.add_argument('--no-launch', action='store_true')
+    parser.add_argument('--with-decky', metavar='PLUGIN_ZIP', type=Path,
+                        help='Also install the Game Mode plugin from a local Decky ZIP')
+    parser.add_argument('--decky-plugins-dir', type=Path,
+                        help='Override the existing Decky plugins directory (default: ~/homebrew/plugins)')
     args = parser.parse_args(argv)
     subprocess.run([sys.executable, '-m', 'voice_input.desktop', '--check'],
                    cwd=ROOT, check=True, timeout=30)
     cfg = load_config()
     current = cfg.get('asr', {}).get('model')
-    name = args.model or (current if current in registry.models() and cfg.get('asr', {}).get('backend', 'local') == 'local' else registry.DEFAULT_MODEL)
+    name = args.model or ('xasr' if args.with_decky else (
+        current if current in registry.models() and cfg.get('asr', {}).get('backend', 'local') == 'local' else registry.DEFAULT_MODEL))
     print(f'Checking model {name}…', flush=True)
     registry.install(name, on_progress=lambda done, total: print(
         f'\rDownload: {done / 1e6:.1f} / {total / 1e6:.1f} MB', end='', flush=True))
@@ -84,6 +89,11 @@ def main(argv=None):
     cfg.setdefault('trigger', {'source': 'hidraw', 'report_id': 1, 'byte': 9, 'bit': 7})
     save_config(cfg)
     install_shortcut()
+    if args.with_decky:
+        from .decky_install import install_decky
+        if name != 'xasr':
+            registry.install('xasr')
+        install_decky(args.with_decky, args.decky_plugins_dir)
     problems = []
     if not shutil.which('pw-record'):
         problems.append('pw-record is missing; a PipeWire Linux desktop is required.')

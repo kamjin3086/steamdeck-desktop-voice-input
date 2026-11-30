@@ -1,0 +1,12 @@
+feature,area,priority,original,clone,notes
+FR-001 Desktop install and persistence,Desktop,must,yes,yes,Offscreen tests and actual install from test bundle into temporary home
+FR-002 L5 held dictation with exact PCM segments,Desktop,must,yes,partial,Offscreen audio and held-trigger tests pass; no physical Deck on host
+FR-003 Confirmed rebind,Desktop,must,yes,yes,Existing binding dialog suite passes including cancellation
+FR-004 Verified switchable offline models,Recognition,must,yes,yes,Existing switch and failure tests plus real pinned X-ASR load
+FR-005 Unicode and ASCII into focused editor,Desktop,must,yes,partial,Unchanged adapters; fresh SteamOS desktop injection awaits Deck
+FR-006 Scoped desktop and worker lifecycle,Desktop,should,yes,yes,Desktop regressions and process group lifecycle suite
+FR-007 Optional cloud and LAN,Desktop,could,yes,yes,Existing fake server exercises wired error and response flows
+NEW-001 Same Android X-ASR 480ms INT8,Recognition,must,no,yes,Exact SHA256 and real streaming PCM fixture with and without hotwords
+NEW-002 One install two paths,Packaging,must,no,partial,Installed in a temporary home and local plugin folder; real Decky-owned directory untested
+NEW-003 Game Mode dictation and final preview,Game Mode,must,no,partial,Real packaged worker replay and Rollup build; UI launch not run in Decky
+NEW-004 Game Mode focus and Steam text submit,Game Mode,must,no,no,Steam native interface selected but actual target focus and Unicode transfer require Steam Deck

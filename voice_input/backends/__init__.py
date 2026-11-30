@@ -26,6 +26,8 @@ def create_backend(cfg: dict | None, debug: bool = False) -> Backend:
             language=cfg.get("language", "auto"),
             provider=cfg.get("provider", "cpu"),
             model_type=registry.get(name).get("model_type"),
+            hotwords=cfg.get("hotwords", "") if isinstance(cfg.get("hotwords"), str) else "",
+            endpoint=bool(cfg.get("endpoint", False)),
             debug=debug,
         )
 

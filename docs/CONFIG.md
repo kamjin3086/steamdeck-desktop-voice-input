@@ -36,7 +36,7 @@ Examples: `./run.sh --trigger-key 0x44` uses F10; `./run.sh calibrate` prints tr
 | `language` | `auto` | Automatic language detection; legacy Whisper/cloud may use explicit hints |
 | `provider` | `cpu` | sherpa-onnx execution provider |
 
-Installation uses SenseVoice without a model prompt. **Change model / languages** in the GUI offers three groups, visible progress, cancellation, and persistence only after a successful load. Repeat installation keeps the selected model. `--model` and `--language` remain advanced CLI overrides.
+Fresh installation uses X-ASR without a model prompt. **Change model / languages** in the GUI offers model choices, visible progress, cancellation, and persistence only after a successful load. Repeat installation keeps the selected model. `--model` and `--language` remain advanced CLI overrides.
 
 ## Silence and segment limits
 
