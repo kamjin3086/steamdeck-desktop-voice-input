@@ -163,6 +163,12 @@ class Window(QMainWindow):
         draft_font.setBold(True)
         draft_label.setFont(draft_font)
         draft_heading.addWidget(draft_label, 1)
+        self.clear_draft_button = CommandButton('Clear')
+        self.clear_draft_button.setAccessibleName('Clear draft')
+        self.clear_draft_button.setMinimumSize(74, 40)
+        self.clear_draft_button.setToolTip('Clear the draft (Ctrl+Z undoes it)')
+        self.clear_draft_button.setEnabled(False)
+        draft_heading.addWidget(self.clear_draft_button)
         self.copy_draft_button = CommandButton('Copy')
         self.copy_draft_button.setObjectName('copyDraft')
         self.copy_draft_button.setAccessibleName('Copy draft')
@@ -180,6 +186,7 @@ class Window(QMainWindow):
         layout.addWidget(self.draft, 1)
         self.draft.textChanged.connect(self.draft_changed)
         self.copy_draft_button.clicked.connect(self.copy_draft)
+        self.clear_draft_button.clicked.connect(self.clear_draft)
         self.copy_shortcut = QShortcut(QKeySequence('Ctrl+Shift+C'), self.draft)
         self.copy_shortcut.setContext(Qt.WidgetShortcut)
         self.copy_shortcut.activated.connect(self.copy_draft)
@@ -363,8 +370,15 @@ class Window(QMainWindow):
             self.maybe_quit()
 
     def draft_changed(self):
+        has_text = bool(self.draft.toPlainText().strip())
         self.copy_draft_button.setText('Copy')
-        self.copy_draft_button.setEnabled(bool(self.draft.toPlainText().strip()))
+        self.copy_draft_button.setEnabled(has_text)
+        self.clear_draft_button.setEnabled(has_text)
+
+    def clear_draft(self):
+        if self.draft.toPlainText():
+            self.draft.clear()
+            self.draft.setFocus()
 
     def copy_draft(self):
         text = self.draft.toPlainText()

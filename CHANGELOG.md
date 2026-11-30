@@ -2,6 +2,10 @@
 
 English | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.4.1-rc.1 — Steam Deck hardware test
+
+- Add a **Clear** button beside **Copy** for the desktop and Decky drafts; clearing does not change the clipboard.
+
 ## 0.4.0-rc.1 — Steam Deck hardware test
 
 - Install the optional Game Mode plugin from the app after a confirmation dialog; report missing Decky, approval, file-copy, and loader-restart outcomes separately.

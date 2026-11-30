@@ -1,5 +1,5 @@
 import { callable, definePlugin, toaster } from "@decky/api";
-import { ButtonItem, Navigation, PanelSection, PanelSectionRow, TextField } from "@decky/ui";
+import { ButtonItem, DialogButton, Navigation, PanelSection, PanelSectionRow, TextField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 
 type Snapshot = { phase: "idle" | "listening" | "ready" | "empty" | "error"; text: string; error: string; generation: number };
@@ -78,6 +78,11 @@ function DictationPanel() {
     }
   }
 
+  function clearDraft() {
+    setDraft("");
+    setCopyFeedback("");
+  }
+
   async function send() {
     const keyboard = steamKeyboard();
     if (typeof keyboard?.ControllerKeyboardSendText !== "function" || typeof Navigation.CloseSideMenus !== "function") {
@@ -134,9 +139,12 @@ function DictationPanel() {
         </ButtonItem>
       </PanelSectionRow>
       <PanelSectionRow>
-        <ButtonItem layout="below" disabled={!!busy || listening || !draft.trim()} onClick={() => void copyDraft()}>
-          Copy
-        </ButtonItem>
+        <div style={{ display: "flex", gap: "8px" }}>
+          <DialogButton style={{ flex: 1, minHeight: "44px" }} disabled={!!busy || listening || !draft.trim()}
+            onClick={() => void copyDraft()}>Copy</DialogButton>
+          <DialogButton style={{ flex: 1, minHeight: "44px" }} disabled={!!busy || listening || !draft.trim()}
+            onClick={clearDraft}>Clear</DialogButton>
+        </div>
       </PanelSectionRow>
       {copyFeedback && <PanelSectionRow><div role="status">{copyFeedback}</div></PanelSectionRow>}
       {(listening || ready) && <PanelSectionRow>

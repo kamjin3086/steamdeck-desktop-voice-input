@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) | [中文首页](README.zh-CN.md)
 
+## 0.4.1-rc.1 — Steam Deck 真机测试版
+
+- 桌面和 Decky 草稿在 **Copy** 旁增加 **Clear**；清空不会改动剪贴板。
+
 ## 0.4.0-rc.1 — Steam Deck 真机测试版
 
 - 桌面应用内确认后安装可选的游戏模式插件；分别报告未装 Decky、授权取消、文件复制和 Loader 重启的结果。
