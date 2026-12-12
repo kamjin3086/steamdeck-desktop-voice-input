@@ -96,17 +96,22 @@ def interactive_bind(seconds: float = 6.0) -> dict | None:
         print("Second capture candidates: ", second[:3])
         return None
 
-    cfg = load_config()
-    cfg["trigger"] = {"source": "hidraw", "report_id": 1,
-                      "byte": top["byte"], "bit": top["bit"]}
+    cfg = load_config(strict=True)
+    configured_triggers(cfg)
+    trigger = {"source": "hidraw", "report_id": 1,
+               "byte": top["byte"], "bit": top["bit"]}
     cfg["note"] = f"Learned binding, byte {top['byte']} bit {top['bit']}"
-    save_config(cfg)
+    save_triggers(cfg, [trigger])
     print(f"\nSaved to ~/.config/voice-input/config.json: "
           f"byte {top['byte']} bit {top['bit']}")
-    return cfg["trigger"]
+    return trigger
 
 
 def describe(cfg: dict) -> str:
+    triggers = cfg.get("triggers")
+    if isinstance(triggers, list):
+        return " or ".join(describe({"trigger": trigger})
+                            for trigger in triggers) or "Unbound"
     t = cfg.get("trigger") or {}
     if t.get("source") == "hidraw":
         return f"hidraw report{t.get('report_id', 1)} byte{t['byte']} bit{t['bit']}"
@@ -115,8 +120,53 @@ def describe(cfg: dict) -> str:
     return "Unbound"
 
 
-def binding_label(trigger: dict | None) -> str:
+def configured_triggers(cfg: dict) -> list[dict]:
+    """Validate configured triggers, supporting legacy single bindings."""
+    if "triggers" in cfg:
+        triggers = cfg["triggers"]
+        if not isinstance(triggers, list) or not triggers:
+            raise ValueError("triggers must be a nonempty list")
+    elif "trigger" in cfg:
+        triggers = [cfg["trigger"]]
+    else:
+        return []
+    for index, trigger in enumerate(triggers, 1):
+        if not isinstance(trigger, dict):
+            raise ValueError(f"Trigger {index} must be an object")
+        source = trigger.get("source")
+        def valid_number(name, maximum):
+            value = trigger.get(name)
+            return type(value) is int and 0 <= value <= maximum
+        if source == "hidraw":
+            valid = (valid_number("byte", 63) and valid_number("bit", 7)
+                     and ("report_id" not in trigger or valid_number("report_id", 255)))
+        elif source in ("evdev-key", "evdev-abs"):
+            valid = valid_number("code", 767 if source == "evdev-key" else 63)
+        else:
+            raise ValueError(f"Trigger {index}: unknown source {source!r}")
+        if not valid:
+            raise ValueError(f"Trigger {index}: invalid {source} fields")
+    return [dict(trigger) for trigger in triggers]
+
+
+def with_triggers(cfg: dict, triggers: list[dict]) -> dict:
+    result = dict(cfg)
+    result["triggers"] = [dict(trigger) for trigger in triggers]
+    validated = configured_triggers(result)
+    result["triggers"] = validated
+    result["trigger"] = dict(validated[0])
+    return result
+
+
+def save_triggers(cfg: dict, triggers: list[dict]) -> None:
+    save_config(with_triggers(cfg, triggers))
+
+
+def binding_label(trigger: dict | list[dict] | None) -> str:
     """Human label shared by the desktop and installer."""
+    if isinstance(trigger, list):
+        labels = [binding_label(item) for item in trigger]
+        return " or ".join(labels) if labels else "Unbound"
     trigger = trigger or {}
     if trigger.get("source") == "hidraw" and trigger.get("report_id", 1) == 1:
         known = {(9, 7): "L5 (left rear button)", (13, 1): "L4 (left rear button)"}

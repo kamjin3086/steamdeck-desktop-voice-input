@@ -13,7 +13,8 @@ The application runs locally, stays available in the taskbar, and uses **L5 (the
 - Local speech recognition using sherpa-onnx, with downloadable model choices.
 - Continuous hold-to-talk and silence segmentation; capture starts after activation.
 - Native Qt window, taskbar icon, optional system tray, and single-instance startup.
-- Rebind the activation button in a dialog with **Confirm** and **Cancel**.
+- Use multiple activation buttons at once, including a Deck button and a keyboard key.
+- Add an activation button or replace the current set in a dialog with **Confirm** and **Cancel**.
 - Repeatable installer that checks dependencies, verifies/loads the selected model, and repairs missing components.
 - Desktop shortcut and a separate stop script.
 - Optional OpenAI-compatible cloud or LAN transcription.
@@ -81,7 +82,7 @@ The [agent installation guide](docs/AGENT_INSTALL.md) includes unattended comman
 3. Hold **L5**, speak, and release to stop. Keep holding through pauses to continue dictating; each finalized segment is inserted into the focused field.
 4. Minimize the window to keep it running. Click its taskbar icon to reopen it. The window **X** and **Quit application** both stop the app; minimizing keeps it running. This permits Desktop Mode logout or switching back to Gaming Mode.
 
-**Rebind button:** open **Settings** and choose **Rebind button**, press your desired keyboard/controller button (hold a rear button for about half a second, then release), inspect the detected candidate, and click **Confirm**. **Cancel** or closing the dialog keeps the old binding. Recognition pauses during capture and resumes afterward if it was running before.
+**Add another trigger:** open **Settings**, choose **Add keyboard key…**, press a keyboard key, and click **Confirm**. Any configured trigger starts dictation; release all held triggers to finish. **Rebind button** replaces the entire set with one trigger. **Cancel** or closing the dialog keeps the old bindings. Recognition pauses during capture and resumes afterward if it was running before.
 
 ```bash
 ./desktop.sh                        # Open or reveal the desktop application

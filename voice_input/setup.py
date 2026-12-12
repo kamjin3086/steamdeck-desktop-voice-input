@@ -8,7 +8,7 @@ import sys
 
 from . import models_registry as registry
 from .backends import create_backend
-from .bind import binding_label
+from .bind import binding_label, configured_triggers, with_triggers
 from .hidraw import find_deck_hidraws, load_config, save_config
 from .runtime import ROOT
 
@@ -65,7 +65,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     subprocess.run([sys.executable, '-m', 'voice_input.desktop', '--check'],
                    cwd=ROOT, check=True, timeout=30)
-    cfg = load_config()
+    cfg = load_config(strict=True)
+    configured_triggers(cfg)
     current = cfg.get('asr', {}).get('model')
     name = args.model or ('xasr' if args.with_decky else (
         current if current in registry.models() and cfg.get('asr', {}).get('backend', 'local') == 'local' else registry.DEFAULT_MODEL))
@@ -86,7 +87,8 @@ def main(argv=None):
     print(backend.describe())
     del backend
     cfg['asr'] = model_cfg
-    cfg.setdefault('trigger', {'source': 'hidraw', 'report_id': 1, 'byte': 9, 'bit': 7})
+    if not configured_triggers(cfg):
+        cfg = with_triggers(cfg, [{'source': 'hidraw', 'report_id': 1, 'byte': 9, 'bit': 7}])
     save_config(cfg)
     install_shortcut()
     if args.with_decky:
@@ -100,7 +102,8 @@ def main(argv=None):
         problems.append('pw-record is missing; a PipeWire Linux desktop is required.')
     if not os.access('/dev/uinput', os.W_OK):
         problems.append('Cannot write /dev/uinput. Check device access in the Deck desktop session.')
-    if cfg['trigger'].get('source') == 'hidraw':
+    if any(trigger.get('source') == 'hidraw'
+           for trigger in configured_triggers(cfg)):
         paths = find_deck_hidraws()
         if not any(os.access(path, os.R_OK) for path in paths):
             problems.append('No readable Steam Deck controller. Run on a Deck, or bind another button with ./run.sh bind.')
@@ -110,8 +113,13 @@ def main(argv=None):
         print('\nSoftware and models installed; resolve these device requirements:\n- ' + '\n- '.join(problems))
         return 1
     print('Installation complete. The default voice activation button is L5 (left rear button).')
-    print(f"Current activation button: {binding_label(cfg['trigger'])}. Hold to use; release to deactivate (end recording).")
-    print('Use Rebind button to change the key, or Change model to download and switch models. Use ./stop.sh to exit.')
+    triggers = configured_triggers(cfg)
+    if len(triggers) == 1:
+        print(f"Current activation button: {binding_label(triggers[0])}. Hold to use; release to deactivate (end recording).")
+    else:
+        print(f"Current activation buttons: {binding_label(triggers)}. Hold one; release all to deactivate (end recording).")
+    print('Use Rebind button to change the key, or Change model to download and switch models.')
+    print('Use Add keyboard key in Settings to add a key without replacing existing bindings. Use ./stop.sh to exit.')
     if not args.no_launch:
         # Restart so a newly selected model takes effect in an existing window.
         from .runtime import stop_desktop, stop_worker

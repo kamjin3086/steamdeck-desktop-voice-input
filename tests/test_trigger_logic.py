@@ -60,6 +60,7 @@ trigger_mod.ev.abs_info = lambda fd, code: (pad.value, 0, 255, 0)
 
 w = TriggerWatcher(press_threshold=0.30, release_threshold=0.12, release_grace=0.05)
 w.devices = [pad]
+w._next_discovery = time.monotonic() + 60
 
 check("Initially released", w.poll(0.01) == [] and not w.pressed)
 

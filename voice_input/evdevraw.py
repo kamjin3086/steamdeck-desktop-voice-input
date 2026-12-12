@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import fcntl
+import errno
 import os
 import struct
 
 EV_SYN, EV_KEY, EV_REL, EV_ABS, EV_MSC = 0, 1, 2, 3, 4
+SYN_REPORT, SYN_DROPPED = 0, 3
 
 
 INPUT_EVENT = struct.Struct("llHHi")
@@ -81,6 +83,12 @@ class Device:
     def is_gamepad(self) -> bool:
         return bool(self.abs & {ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ})
 
+    def key_snapshot(self, codes):
+        buf = bytearray(96)
+        fcntl.ioctl(self.fd, _ioc_read("E", 0x18, len(buf)), buf, True)
+        return {code for code in codes if code // 8 < len(buf)
+                and buf[code // 8] & (1 << (code % 8))}
+
     def trigger_axes(self) -> list[int]:
         """Return axis codes that could represent analog triggers."""
         return sorted(self.abs & {ABS_Z, ABS_RZ, ABS_BRAKE, ABS_GAS})
@@ -90,8 +98,12 @@ class Device:
             data = os.read(self.fd, INPUT_EVENT_SIZE * 128)
         except (BlockingIOError, InterruptedError):
             return []
-        except OSError:
+        except OSError as exc:
+            if exc.errno in (errno.ENODEV, errno.EIO, errno.EBADF):
+                raise
             return []
+        if not data:
+            raise OSError(errno.ENODEV, 'Input device disconnected', self.path)
         events = []
         for off in range(0, len(data) - INPUT_EVENT_SIZE + 1, INPUT_EVENT_SIZE):
             _s, _us, etype, code, value = INPUT_EVENT.unpack_from(data, off)
@@ -105,21 +117,26 @@ class Device:
             pass
 
 
-def list_devices() -> list[Device]:
-    """Enumerate readable evdev nodes, excluding our virtual input devices."""
-    devices = []
+def device_paths():
     base = "/dev/input"
-    if not os.path.isdir(base):
-        return devices
-    for entry in sorted(os.listdir(base)):
-        if not entry.startswith("event"):
-            continue
-        try:
-            dev = Device(os.path.join(base, entry))
-        except OSError:
-            continue
-        if dev.name.startswith("voice-input"):
-            dev.close()
-            continue
-        devices.append(dev)
-    return devices
+    try:
+        return [os.path.join(base, name) for name in sorted(os.listdir(base))
+                if name.startswith("event")]
+    except OSError:
+        return []
+
+
+def open_device(path):
+    try:
+        device = Device(path)
+    except OSError:
+        return None
+    if device.name.startswith("voice-input"):
+        device.close()
+        return None
+    return device
+
+
+def list_devices() -> list[Device]:
+    """Enumerate readable input nodes, excluding our virtual devices."""
+    return [device for path in device_paths() if (device := open_device(path))]

@@ -7,6 +7,10 @@ Path: `~/.config/voice-input/config.json`. Precedence is command-line options ov
 ```json
 {
   "trigger": {"source": "hidraw", "report_id": 1, "byte": 9, "bit": 7},
+  "triggers": [
+    {"source": "hidraw", "report_id": 1, "byte": 9, "bit": 7},
+    {"source": "evdev-key", "code": 68}
+  ],
   "asr": {"backend": "local", "model": "sensevoice", "num_threads": 2, "language": "auto"},
   "auto_stop": {"enabled": true, "silence_ms": 600, "threshold": 0.02}
 }
@@ -14,7 +18,11 @@ Path: `~/.config/voice-input/config.json`. Precedence is command-line options ov
 
 ## Activation button
 
-The installer sets L5 only if no binding exists. The GUI rebinding dialog saves a replacement only after Confirm. Cancel preserves the old binding.
+`triggers` is the current list of activation inputs. The legacy `trigger` object remains a copy of the first item for compatibility with older app versions. If `triggers` is absent, the app reads the legacy `trigger`. Any trigger starts dictation; release all held triggers to finish. In Settings, **Add keyboard key…** appends a keyboard binding, while **Rebind button** replaces the list with one binding. Confirm saves; Cancel preserves the old list. Each entry is one button/key, not a modifier-key chord.
+
+After system suspend, any active dictation is ended. A key held while the system wakes must be released before it can start a new dictation. Keyboard reconnects are detected automatically.
+
+The installer sets L5 only if no binding exists.
 
 | Source | Settings | Purpose |
 | --- | --- | --- |

@@ -54,8 +54,12 @@ class HidrawReader:
     def __init__(self, paths: list[str] | None = None):
         self.paths = paths or find_deck_hidraws()
         self.fds: dict[int, str] = {}
-        for path in self.paths:
-            self.fds[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
+        try:
+            for path in self.paths:
+                self.fds[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
+        except BaseException:
+            self.__exit__()
+            raise
 
     def __enter__(self) -> "HidrawReader":
         return self
@@ -90,11 +94,18 @@ class HidrawReader:
 
 
 
-def load_config() -> dict:
+def load_config(*, strict=False) -> dict:
     try:
         with open(CONFIG_PATH) as fh:
-            return json.load(fh)
+            config = json.load(fh)
+        if not isinstance(config, dict):
+            raise ValueError("Configuration must be a JSON object")
+        return config
+    except FileNotFoundError:
+        return {}
     except (OSError, ValueError):
+        if strict:
+            raise
         return {}
 
 
@@ -107,43 +118,128 @@ def save_config(cfg: dict) -> None:
 
 
 class HidrawButton:
-    """Convert a report byte and bit into debounced press/release edges. Offsets include the report ID byte."""
+    """Debounce raw reports; the reader is opened and closed with the source."""
 
     def __init__(self, byte_index: int, bit: int, report_id: int | None = None,
                  debounce: float = 0.03):
-        self.byte_index = byte_index
-        self.bit = bit
-        self.report_id = report_id
+        self.byte_index, self.bit, self.report_id = byte_index, bit, report_id
         self.debounce = debounce
         self.pressed = False
+        self.value = 0.0
         self._raw = False
         self._changed_at = 0.0
-        self._reader = HidrawReader()
+        self._reader = None
+        self._states = {}
+        self._blocked = set()
+        self._unconfirmed = set()
+        self._after_suspend = False
+        self._next_discovery = 0.0
 
-    def __enter__(self) -> "HidrawButton":
+    def __enter__(self):
+        self._reader = HidrawReader()
+        self._next_discovery = time.monotonic() + 1.0
         return self
 
-    def __exit__(self, *exc) -> None:
-        self._reader.__exit__(*exc)
+    def __exit__(self, *exc):
+        if self._reader is not None:
+            self._reader.__exit__(*exc)
+            self._reader = None
 
-    def poll(self, timeout: float = 0.05) -> list[str]:
-        edges: list[str] = []
-        mask = 1 << self.bit
-        for _path, data in self._reader.poll(timeout):
-            if self.report_id is not None and data[0] != self.report_id:
-                continue
-            if self.byte_index >= len(data):
-                continue
-            down = bool(data[self.byte_index] & mask)
-            if down != self._raw:
-                self._raw = down
-                self._changed_at = time.monotonic()
+    def prepare(self, now):
+        if not self._reader or now < self._next_discovery:
+            return
+        self._next_discovery = now + 1.0
+        existing = set(self._reader.fds.values())
+        for path in find_deck_hidraws():
+            if path not in existing:
+                try:
+                    self._reader.fds[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
+                    if self._after_suspend:
+                        self._unconfirmed.add(path)
+                except OSError:
+                    continue
 
-        if self._raw != self.pressed and \
-                time.monotonic() - self._changed_at >= self.debounce:
+    def fds(self):
+        return list(self._reader.fds) if self._reader else []
+
+    def deadline(self):
+        deadlines = [self._next_discovery]
+        if self._raw != self.pressed:
+            deadlines.append(self._changed_at + self.debounce)
+        return min(deadlines)
+
+    def process(self, ready, now):
+        if not self._reader:
+            return
+        for fd in ready:
+            if fd not in self._reader.fds:
+                continue
+            path = self._reader.fds[fd]
+            started = time.monotonic()
+            for _ in range(32):
+                try:
+                    data = os.read(fd, 64)
+                except (BlockingIOError, InterruptedError):
+                    break
+                except OSError:
+                    data = b''
+                if not data:
+                    self._reader.fds.pop(fd, None)
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                    self._states.pop(path, None)
+                    self._blocked.discard(path)
+                    self._unconfirmed.discard(path)
+                    self._next_discovery = 0.0
+                    break
+                if (self.report_id is not None and data[0] != self.report_id) or self.byte_index >= len(data):
+                    continue
+                down = bool(data[self.byte_index] & (1 << self.bit))
+                if path in self._unconfirmed:
+                    if down:
+                        self._blocked.add(path)
+                    self._unconfirmed.discard(path)
+                if not down:
+                    self._blocked.discard(path)
+                self._states[path] = down and path not in self._blocked
+                raw = any(self._states.values())
+                if raw != self._raw:
+                    self._raw, self._changed_at = raw, time.monotonic()
+                if time.monotonic() - started >= 0.002:
+                    break
+            raw = any(self._states.values())
+            if raw != self._raw:
+                self._raw, self._changed_at = raw, time.monotonic()
+
+    def suspend(self):
+        self._after_suspend = True
+        self._states.clear()
+        self._blocked.clear()
+        self._unconfirmed = set(self._reader.fds.values()) if self._reader else set()
+        self._raw = False
+        self.pressed = False
+        self.value = 0.0
+        self._next_discovery = 0.0
+        # Discard reports queued before resume; only a new report may rearm.
+        if self._reader:
+            for fd in list(self._reader.fds):
+                for _ in range(256):
+                    try:
+                        if not os.read(fd, 64):
+                            break
+                    except (BlockingIOError, InterruptedError, OSError):
+                        break
+
+    def advance(self, now):
+        if self._raw != self.pressed and now >= self._changed_at + self.debounce:
             self.pressed = self._raw
-            edges.append("press" if self.pressed else "release")
-        return edges
+        self.value = float(self.pressed)
+
+    def poll(self, timeout=0.05):
+        from .sources import poll_sources
+        return poll_sources([self], timeout)
 
 
 

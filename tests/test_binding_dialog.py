@@ -27,7 +27,7 @@ class BindingDialogTest(unittest.TestCase):
         self.saved = []
         self.capture = MagicMock()
         self.capture.poll.return_value = NEW
-        self.patches = [patch.object(desktop, 'load_config', side_effect=lambda: copy.deepcopy(self.cfg)),
+        self.patches = [patch.object(desktop, 'load_config', side_effect=lambda **kwargs: copy.deepcopy(self.cfg)),
                         patch.object(desktop, 'save_config', side_effect=self.save),
                         patch.object(desktop, 'BindingCapture', return_value=self.capture)]
         for item in self.patches:
@@ -55,6 +55,21 @@ class BindingDialogTest(unittest.TestCase):
         self.assertEqual(dialog.result(), QDialog.Accepted)
         self.assertEqual(self.cfg['trigger'], NEW)
         self.assertEqual(self.cfg['asr'], {'model': 'zh14m'})
+
+    def test_add_keyboard_preserves_original_binding(self):
+        dialog = desktop.BindingDialog(add=True)
+        dialog.show(); dialog.listen(); dialog.poll(); dialog.accept()
+        self.assertEqual(self.cfg['triggers'], [OLD, NEW])
+        self.assertEqual(self.cfg['trigger'], OLD)
+        self.assertEqual(self.cfg['asr'], {'model': 'zh14m'})
+
+    def test_duplicate_add_keeps_existing_config(self):
+        self.cfg['triggers'] = [OLD, NEW]
+        dialog = desktop.BindingDialog(add=True)
+        dialog.show(); dialog.listen(); dialog.poll(); dialog.accept()
+        self.assertTrue(dialog.isVisible())
+        self.assertEqual(self.saved, [])
+        dialog.reject()
 
     def test_cancel_after_detection_keeps_old_binding(self):
         dialog = self.dialog()

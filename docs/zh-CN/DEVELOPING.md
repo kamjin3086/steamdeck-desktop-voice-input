@@ -57,3 +57,6 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -p test
 应用代码贡献采用 MIT。模型和依赖仍适用各自的上游许可证；添加依赖或重新分发资源时应维护[第三方说明](../../THIRD_PARTY_NOTICES.zh-CN.md)。
 
 当前 GUI 模型为 X-ASR、SenseVoice、Qwen3-ASR 和 Omnilingual CTC。旧 transducer / Whisper 保留兼容。Qwen3 需要 conv_frontend、encoder、decoder 和 tokenizer 文件；单文件 SenseVoice / Omnilingual 根据目录元数据选择对应构造器。模型先在临时目录解压和校验，再替换目标目录。窗口关闭和桌面会话退出会停止独立进程组，超时后清理识别进程及录音子进程。
+
+
+合成 HID 时序可使用 `PYTHONPATH=. .venv/bin/python scripts/measure-trigger-latency.py` 测量；这不代表实体设备的时序。

@@ -14,9 +14,9 @@ from .asr import read_wav, transcribe_file
 from .audio_stream import SAMPLE_RATE, AudioStream, pcm_stats, write_wav
 from .autostop import SilenceStopper
 from .backends import create_backend
-from .bind import describe, interactive_bind
+from .bind import configured_triggers, describe, interactive_bind
 from .feedback import Beep
-from .hidraw import load_config, save_config
+from .hidraw import load_config
 from .hud import PartialLog, RecorderHUD
 from .inject import Injector
 from .sources import make_source
@@ -59,25 +59,25 @@ def effective_config(args) -> dict:
     return cfg
 
 
-def resolve_trigger(args, cfg: dict) -> dict:
+def resolve_triggers(args, cfg: dict) -> list[dict]:
     if args.trigger_key:
-        return {"source": "evdev-key", "code": args.trigger_key}
+        return [{"source": "evdev-key", "code": args.trigger_key}]
     if args.trigger_abs:
-        return {"source": "evdev-abs", "code": args.trigger_abs}
-    trigger = cfg.get("trigger")
-    if not trigger:
+        return [{"source": "evdev-abs", "code": args.trigger_abs}]
+    triggers = configured_triggers(cfg)
+    if not triggers:
         raise SystemExit("No activation button configured. Run ./run.sh bind first.")
-    return trigger
+    return triggers
 
 
 # ---------------------------------------------------------------- run
 def cmd_run(args) -> int:
     cfg = effective_config(args)
-    trigger = resolve_trigger(args, cfg)
+    triggers = resolve_triggers(args, cfg)
     auto = cfg["auto_stop"]
     show_partial = not args.no_partial
 
-    say(f"[trigger] {describe({'trigger': trigger})}")
+    say(f"[trigger] {describe({'triggers': triggers})}")
     say(f"[asr] {cfg['asr']}")
     t0 = time.monotonic()
     backend = create_backend(cfg["asr"], debug=args.debug)
@@ -94,7 +94,7 @@ def cmd_run(args) -> int:
     session = None
     try:
         with AudioStream(device=args.mic, debug=args.debug) as stream, \
-                make_source(trigger, args.press_threshold,
+                make_source(triggers, args.press_threshold,
                             args.release_threshold) as source:
             say("== Ready: hold to dictate, pauses finalize segments, release to stop (Ctrl+C exits) ==")
             session = None
@@ -309,9 +309,9 @@ def cmd_bind(args) -> int:
 # ---------------------------------------------------------- calibrate
 def cmd_calibrate(args) -> int:
     cfg = load_config()
-    trigger = resolve_trigger(args, cfg)
-    say(f"Trigger source: {describe({'trigger': trigger})}    Press Ctrl+C to stop")
-    with make_source(trigger, args.press_threshold,
+    triggers = resolve_triggers(args, cfg)
+    say(f"Trigger source: {describe({'triggers': triggers})}    Press Ctrl+C to stop")
+    with make_source(triggers, args.press_threshold,
                      args.release_threshold) as source:
         last_print = 0.0
         try:
