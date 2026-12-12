@@ -7,15 +7,23 @@ from .hidraw import HidrawReader, find_deck_hidraws
 
 
 class BindingCapture:
-    def __init__(self):
+    def __init__(self, keyboard_only=False):
         self.reader = None
         self.devices = []
         self.samples = {}
         try:
-            paths = find_deck_hidraws()
+            paths = [] if keyboard_only else find_deck_hidraws()
             if paths:
                 self.reader = HidrawReader(paths)
             self.devices = ev.list_devices()
+            if keyboard_only:
+                keyboards = []
+                for device in self.devices:
+                    if {30, 31, 32}.issubset(device.keys):
+                        keyboards.append(device)
+                    else:
+                        device.close()
+                self.devices = keyboards
             # Discard input queued before the dialog began listening.
             for device in self.devices:
                 device.read()

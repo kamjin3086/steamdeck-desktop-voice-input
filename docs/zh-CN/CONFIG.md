@@ -7,6 +7,10 @@
 ```json
 {
   "trigger": {"source": "hidraw", "report_id": 1, "byte": 9, "bit": 7},
+  "triggers": [
+    {"source": "hidraw", "report_id": 1, "byte": 9, "bit": 7},
+    {"source": "evdev-key", "code": 68}
+  ],
   "asr": {"backend": "local", "model": "sensevoice", "num_threads": 2, "language": "auto"},
   "auto_stop": {"enabled": true, "silence_ms": 600, "threshold": 0.02}
 }
@@ -14,7 +18,11 @@
 
 ## 激活按键
 
-仅当尚无绑定时，安装器才设置默认 L5。界面重新绑定弹窗只在点击 **Confirm** 后保存，**Cancel** 保留原绑定。
+`triggers` 是当前使用的激活输入列表。为兼容旧版本，`trigger` 仍保留为第一项的副本。如果没有 `triggers`，程序会读取旧格式的 `trigger`。任意一个绑定都能开始听写；释放所有按键后结束。在设置中，**Add keyboard key…** 添加一个键盘绑定，**Rebind button** 把列表替换为一个绑定。点击 **Confirm** 才保存，**Cancel** 保留原绑定。每项只表示一个按键，不支持修饰键组合。
+
+系统休眠恢复后，正在进行的听写会结束。唤醒时仍按住的按键需要先松开，再重新按下才能启动听写。键盘重新连接后会自动被发现。
+
+仅当尚无绑定时，安装器才设置默认 L5。
 
 | 来源 | 配置项 | 用途 |
 | --- | --- | --- |

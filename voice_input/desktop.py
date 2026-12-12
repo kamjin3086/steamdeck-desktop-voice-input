@@ -18,16 +18,18 @@ from . import decky_install, models_registry as registry
 from .desktop_style import WORKSPACE_STYLE
 from .ui_controls import CommandButton
 from .model_dialog import ModelDialog
-from .bind import binding_label
+from .bind import binding_label, configured_triggers, with_triggers
 from .binding_capture import BindingCapture
 from .hidraw import load_config, save_config
 from .runtime import ROOT, desktop_command, socket_path
 
 
 class BindingDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, add=False):
         super().__init__(parent)
-        self.setWindowTitle('Change voice activation button')
+        self.add = add
+        self.setWindowTitle('Add voice activation button' if add
+                            else 'Change voice activation buttons')
         self.setWindowModality(Qt.WindowModal)
         self.setMinimumWidth(440)
         self.candidate = None
@@ -36,7 +38,8 @@ class BindingDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(16)
-        self.current = QLabel('Current button: ' + binding_label(load_config().get('trigger')))
+        self.current = QLabel('Current buttons: ' + binding_label(
+            configured_triggers(load_config())))
         layout.addWidget(self.current)
         self.message = QLabel('Pausing recognition; please wait...')
         self.message.setWordWrap(True)
@@ -65,11 +68,14 @@ class BindingDialog(QDialog):
             return
         self.listening = True
         try:
-            self.capture = BindingCapture()
+            self.capture = BindingCapture(keyboard_only=True) if self.add else BindingCapture()
         except Exception as exc:
             self.message.setText(f'Cannot listen for buttons: {exc}')
             return
-        self.message.setText('Press the button you want to bind. Hold a rear button for about half a second, then release.\nClick Confirm to save, or Cancel to keep the current binding.')
+        if self.add:
+            self.message.setText('Press the keyboard key to add. Click Confirm to save, or Cancel to keep the current bindings.')
+        else:
+            self.message.setText('Press the keyboard or controller button to bind. Hold a rear button for about half a second, then release.\nClick Confirm to save, or Cancel to keep the current bindings.')
         self.timer.start()
 
     def poll(self):
@@ -98,9 +104,16 @@ class BindingDialog(QDialog):
         if self.candidate is None:
             return
         try:
-            cfg = load_config()
-            cfg['trigger'] = dict(self.candidate)
-            save_config(cfg)
+            cfg = load_config(strict=True)
+            triggers = configured_triggers(cfg)
+            if self.add:
+                if self.candidate in triggers:
+                    self.message.setText('That trigger is already configured. Cancel and choose a different key.')
+                    return
+                triggers.append(dict(self.candidate))
+            else:
+                triggers = [dict(self.candidate)]
+            save_config(with_triggers(cfg, triggers))
         except Exception as exc:
             self.message.setText(f'Save failed: {exc}. Retry or cancel this change.')
             return
@@ -223,6 +236,7 @@ class Window(QMainWindow):
         self.model_button = CommandButton('Change model / languages')
         self.model_button.clicked.connect(self.change_model)
         self.bind_button = CommandButton('Rebind button')
+        self.add_bind_button = CommandButton('Add keyboard key…')
         self.start_button = CommandButton('Start recognition')
         self.stop_button = CommandButton('Stop recognition')
         for buttons in ((self.model_button, self.bind_button), (self.start_button, self.stop_button)):
@@ -232,6 +246,8 @@ class Window(QMainWindow):
                 button.setMinimumHeight(40)
                 row.addWidget(button, 1)
             details.addLayout(row)
+        self.add_bind_button.setMinimumHeight(40)
+        details.addWidget(self.add_bind_button)
         details.addSpacing(8)
         self.decky_button = CommandButton('Install Decky plugin…')
         self.decky_button.setMinimumHeight(40)
@@ -277,6 +293,7 @@ class Window(QMainWindow):
         self.start_button.clicked.connect(self.start)
         self.stop_button.clicked.connect(self.stop)
         self.bind_button.clicked.connect(self.bind)
+        self.add_bind_button.clicked.connect(lambda _checked=False: self.bind(add=True))
         self.binding_dialog = None
         self.model_dialog = None
         self.resume_after_model = False
@@ -412,10 +429,10 @@ class Window(QMainWindow):
         self.launch(['run'])
 
     def refresh_binding(self):
-        label = binding_label(load_config().get('trigger'))
-        self.hint.setText(f'Hold {label} to speak. Release to finish.')
+        label = binding_label(configured_triggers(load_config()))
+        self.hint.setText(f'Hold {label} to speak. Release all triggers to finish.')
 
-    def bind(self):
+    def bind(self, *, add=False):
         if self.model_dialog is not None:
             self.model_dialog.raise_()
             return
@@ -424,7 +441,7 @@ class Window(QMainWindow):
             return
         self.restart_after_stop = False
         self.resume_after_binding = self.worker.state() != QProcess.NotRunning
-        dialog = BindingDialog(self)
+        dialog = BindingDialog(self, add=add)
         self.binding_dialog = dialog
         dialog.finished.connect(self.binding_done)
         dialog.open()
@@ -438,9 +455,10 @@ class Window(QMainWindow):
         self.binding_dialog = None
         self.refresh_binding()
         if result == QDialog.Accepted:
-            self.log.appendPlainText('Activation button changed: ' + binding_label(dialog.candidate))
+            action = 'Activation button added: ' if dialog.add else 'Activation buttons replaced: '
+            self.log.appendPlainText(action + binding_label(configured_triggers(load_config())))
         else:
-            self.log.appendPlainText('Binding change canceled; the previous button is unchanged.')
+            self.log.appendPlainText('Binding change canceled; the previous triggers are unchanged.')
         dialog.deleteLater()
         if self.resume_after_binding and not self.exiting:
             if self.worker.state() == QProcess.NotRunning:

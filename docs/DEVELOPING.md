@@ -27,6 +27,8 @@ A physical hold may contain many recognition sessions. Silence or a 60-second li
 
 The GUI pauses the worker before binding capture, stores only a candidate, saves on explicit confirmation, and resumes the previous run state after either result. Cancellation and window close must not write configuration. IPC and worker ownership are scoped to the checkout, not broad process names.
 
+Synthetic HID timing can be measured with `PYTHONPATH=. .venv/bin/python scripts/measure-trigger-latency.py`. This does not verify physical device timing.
+
 ## Automated tests without physical input
 
 ```bash

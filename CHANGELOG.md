@@ -2,6 +2,13 @@
 
 English | [简体中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- Drain HID reports with shared input waiting, discover reconnected keyboards incrementally, and end an active hold on system resume.
+- Validate trigger settings before saving so invalid configuration is not silently replaced.
+
+- Support multiple hold-to-talk triggers at once, including Deck controls and keyboard keys.
+
 ## 0.4.1-rc.1 — Steam Deck hardware test
 
 - Add a **Clear** button beside **Copy** for the desktop and Decky drafts; clearing does not change the clipboard.
